@@ -1,0 +1,5 @@
+.env
+/init-master.sql
+/init-slave.sql
+/mysql
+/certs/key.pem

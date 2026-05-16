@@ -1,0 +1,27 @@
+#!/bin/bash
+set -e
+
+# Execute the configuration against the local MariaDB engine
+mariadb -u root -p"$MYSQL_ROOT_PASSWORD" <<-EOSQL
+CREATE DATABASE IF NOT EXISTS $MYSQL_DATABASE;
+USE $MYSQL_DATABASE;
+
+CREATE TABLE IF NOT EXISTS books (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    author VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    is_active TINYINT(1) DEFAULT 0
+);
+
+-- Dynamically configure replication user credentials
+CREATE USER IF NOT EXISTS '$REPLICATION_USER'@'%' IDENTIFIED BY '$REPLICATION_PASSWORD';
+GRANT REPLICATION SLAVE ON *.* TO '$REPLICATION_USER'@'%';
+FLUSH PRIVILEGES;
+EOSQL

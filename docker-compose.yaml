@@ -1,0 +1,104 @@
+services:
+  # 1. Reverse Proxy & Load Balancer (Nginx)
+  proxy:
+    image: nginx:latest
+    ports:
+      - "8080:80"   # Port 8080
+      - "8443:443"  # HTTPS on Port 8443
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/etc/nginx/ssl:ro
+    depends_on:
+      - web
+    networks:
+      - app-network
+
+  # 2. Web Application Replicas
+  web:
+    build: ./web_app
+    deploy:
+      replicas: 2  # 2 web server replicas
+    environment:
+        - DB_HOST=db-master
+        - DB_USER=${DB_USER}        # Pass the username from .env
+        - DB_PASSWORD=${DB_PASSWORD}  # Pass the password from .env
+        - DB_NAME=${DB_NAME}        # Pass the database name from .env
+        - SESSION_SAVE_HANDLER=redis
+        - REDIS_HOST=redis
+    depends_on:
+      - db-master
+      - redis
+    networks:
+      - app-network
+
+  # 3. Database Master
+  db-master:
+    image: mariadb:10.6
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      REPLICATION_USER: ${REPLICATION_USER}        # Pass to script
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD}  # Pass to script
+    volumes:
+      - ./mysql/master:/var/lib/mysql
+      - ./init-master.sql:/docker-entrypoint-initdb.d/init.sh
+    networks:
+      - app-network
+    command: --log-bin=mysql-bin --server-id=1 --binlog-do-db=library_db
+
+  # 4. Database Slave (Replica)
+  db-slave:
+    image: mariadb:10.6
+    depends_on:
+      - db-master
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      REPLICATION_USER: ${REPLICATION_USER}        # <-- Pass to script
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD}  # <-- Pass to script
+    volumes:
+      - ./mysql/slave:/var/lib/mysql
+      - ./init-slave.sql:/docker-entrypoint-initdb.d/init.sh
+    networks:
+      - app-network
+    command: --server-id=2
+
+  # 5. phpMyAdmin
+  phpmyadmin:
+    image: phpmyadmin:latest
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOSTS: db-master,db-slave
+    networks:
+      - app-network
+
+  # 6. Mail Server (MailHog for testing)
+  mailserver:
+    image: mailhog/mailhog
+    ports:
+      - "1025:1025" # SMTP port
+      - "8025:8025" # Web UI to see sent emails
+    networks:
+      - app-network
+
+  # 7. Session Store (Preserve sessions between replicas)
+  redis:
+    image: redis:alpine
+    networks:
+      - app-network
+
+  # 8. Log Analyzer (Centralized logging)
+  dozzle:
+    image: amir20/dozzle:latest
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "8888:8080"
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
