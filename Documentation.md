@@ -29,15 +29,15 @@ Instead of binding configurations to standard `localhost`, this infrastructure r
 Ensure your workspace mirrors the structured blueprint below before initializing the automation and orchestration engine:
 ```
 ./NSAProject/
-├── certs/               # Managed locally (Populated via setup script)
-├── .env                 # Managed locally (Populated via template config)
-├── .env.example         # Shared environment tracking variable schemas
-├── .gitignore           # Keeps private keys and raw data out of VCS tracking
+├── certs/
+├── .env
+├── .env.example
+├── .gitignore
 ├── docker-compose.yaml
-├── init-master.sh       # Dynamic initialization shell hook for DB Master
-├── init-slave.sh        # Dynamic initialization shell hook for DB Slave
+├── init-master.sh
+├── init-slave.sh
 ├── nginx.conf
-├── setup.sh             # Unified cluster orchestration bootstrap script
+├── setup.sh
 └── web_app/
     ├── Dockerfile
     └── index.php
